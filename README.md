@@ -82,6 +82,16 @@ claude-dictation-anywhere
 
 Or from a clone: `uv run claude-dictation-anywhere`.
 
+On a fresh Linux install, install the build tools and development libraries
+before running either uv command. The Python bindings for input devices and the
+tray icon use these system headers.
+
+| Distribution | Build packages |
+| --- | --- |
+| Debian 13 | `build-essential pkg-config python3-dev linux-libc-dev libcairo2-dev libgirepository-2.0-dev gir1.2-gtk-3.0` |
+| Fedora | `gcc pkgconf-pkg-config python3-devel kernel-headers cairo-devel cairo-gobject-devel gobject-introspection-devel glib2-devel gtk3` |
+| Arch Linux | `base-devel linux-api-headers cairo gobject-introspection glib2-devel gtk3` |
+
 Add it to your app search once, so you can start it without a terminal:
 
 ```bash

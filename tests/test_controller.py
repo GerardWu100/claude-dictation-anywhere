@@ -838,7 +838,10 @@ class SettingsTransactionTest(ControllerCase):
         self.controller.reset_settings()
         self.assertEqual(self.controller.settings, settings.DEFAULT_SETTINGS)
         self.assertEqual(settings.load_settings(), settings.DEFAULT_SETTINGS)
-        self.assertEqual(FakeListener.instances[-1].settings["shortcut_key"], "KEY_RIGHTCTRL")
+        self.assertEqual(
+            FakeListener.instances[-1].settings["shortcut_key"],
+            settings.DEFAULT_SETTINGS["shortcut_key"],
+        )
 
     def test_failed_save_changes_nothing(self):
         before = dict(self.controller.settings)

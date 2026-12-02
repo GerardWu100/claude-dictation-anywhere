@@ -71,8 +71,8 @@ def _run(args: list[str]) -> str:
     ).stdout
 
 
-def _mac_default_output_id() -> int:
-    """AudioDeviceID of the default output. Raises OSError if CoreAudio refuses."""
+def _mac_default_output_id() -> int | None:
+    """Return the default output ID, or None when CoreAudio reports no output device."""
     library = ctypes.CDLL(CORE_AUDIO_LIBRARY)
     address = _AudioPropertyAddress(SELECTOR_DEFAULT_OUTPUT, SCOPE_GLOBAL, AUDIO_ELEMENT_MAIN)
     device = ctypes.c_uint32(0)
@@ -85,9 +85,9 @@ def _mac_default_output_id() -> int:
         ctypes.byref(size),
         ctypes.byref(device),
     )
-    if status != 0 or device.value == 0:
+    if status != 0:
         raise OSError(f"CoreAudio status {status}")
-    return device.value
+    return device.value or None
 
 
 def _mac_set_device_muted(device_id: int, muted: bool) -> None:
@@ -105,7 +105,8 @@ def _mac_set_device_muted(device_id: int, muted: bool) -> None:
 def default_output_device() -> str | None:
     """The default output with its backend, or None if no tool can name it."""
     if IS_MAC:
-        return f"{COREAUDIO}:{_mac_default_output_id()}"
+        device = _mac_default_output_id()
+        return f"{COREAUDIO}:{device}" if device is not None else None
     if shutil.which(WPCTL):
         # First line: "id 57, type PipeWire:Interface:Node"
         match = re.match(r"id (\d+)", _run([WPCTL, "inspect", "@DEFAULT_AUDIO_SINK@"]))

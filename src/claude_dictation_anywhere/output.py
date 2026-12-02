@@ -229,16 +229,16 @@ def setup_warnings(settings: dict) -> list[dict]:
     needs_clipboard = settings["copy_to_clipboard"] or settings["output"] == "paste"
     if needs_clipboard and clipboard_command() is None:
         warnings.append(
-            "Copying to the clipboard needs wl-clipboard (Wayland) or xclip (X11). "
-            "Arch: sudo pacman -S wl-clipboard   Debian/Ubuntu: sudo apt install wl-clipboard"
+            "Install wl-clipboard for a Wayland desktop or xclip for X11."
         )
     if settings["output"] != "none":
         if not shutil.which("ydotool"):
             warnings.append("Typing and pasting need ydotool with its ydotoold service running.")
         elif ydotool_socket_missing():
             warnings.append(
-                "ydotoold is not running, so text cannot be typed or pasted. "
-                "Start it: systemctl --user enable --now ydotool"
+                "The ydotool socket is missing. Check the service with systemctl --user "
+                "status ydotool (Debian backports or Arch) or systemctl status ydotool "
+                "(Fedora). If the daemon uses a custom socket, set YDOTOOL_SOCKET to its path."
             )
     if settings["output"] == "type" and settings["language"] not in ("", "en"):
         warnings.append(

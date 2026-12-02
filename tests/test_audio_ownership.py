@@ -219,7 +219,13 @@ class LinuxToolsTest(unittest.TestCase):
 class MacDeviceTest(unittest.TestCase):
     def test_default_device_is_read_from_coreaudio(self):
         device = system_audio.default_output_device()
+        if device is None:
+            self.skipTest("No default audio output on this Mac")
         self.assertRegex(device, r"^coreaudio:\d+$")
+
+    def test_no_default_output(self):
+        with patch.object(system_audio, "_mac_default_output_id", return_value=None):
+            self.assertIsNone(system_audio.default_output_device())
 
     def test_default_device_uses_osascript_and_another_uses_coreaudio(self):
         with (
