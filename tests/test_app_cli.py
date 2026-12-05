@@ -43,7 +43,7 @@ class NoDesktopTest(unittest.TestCase):
             "import sys\n"
             "sys.argv = ['claude-dictation-anywhere', '--help']\n"
             "from claude_dictation_anywhere import app, launcher\n"
-            "banned = {'pystray', 'evdev', 'gi'} & set(sys.modules)\n"
+            "banned = {'pystray', 'evdev', 'jeepney'} & set(sys.modules)\n"
             "assert not banned, banned\n"
             "from claude_dictation_anywhere.icon import draw_icon\n"
             "assert draw_icon('failed').size == (64, 64)\n"
@@ -51,7 +51,7 @@ class NoDesktopTest(unittest.TestCase):
             "    app.main()\n"
             "except SystemExit as stop:\n"
             "    assert stop.code == 0\n"
-            "banned = {'pystray', 'evdev', 'gi'} & set(sys.modules)\n"
+            "banned = {'pystray', 'evdev', 'jeepney'} & set(sys.modules)\n"
             "assert not banned, banned\n"
         )
         result = subprocess.run(
