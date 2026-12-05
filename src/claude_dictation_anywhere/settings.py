@@ -152,6 +152,8 @@ def tighten_private_file(path: Path) -> None:
             and stat.S_IMODE(info.st_mode) != PRIVATE_FILE_MODE
         ):
             path.chmod(PRIVATE_FILE_MODE)
+    except FileNotFoundError:
+        pass  # first run: the file is created private later
     except OSError as error:
         log.warning("could not make %s private: %s", path.name, error.strerror)
 

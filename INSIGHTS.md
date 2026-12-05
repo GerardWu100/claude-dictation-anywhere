@@ -6,6 +6,7 @@
 
 ## Tested ideas
 
+- 2026-12-05 Linux tray over D-Bus with jeepney (StatusNotifierItem + dbusmenu) instead of PyGObject. *abandoned*: 8 of 9 tests passed on a private bus with a stand-in tray host, but the owner chose the standard library over our own protocol code. The gain is no cairo/glib build headers for any Linux user. Code on branch `idea/jeepney-tray`.
 - 2026-10-25 Shrinking the hidden Claude Code with Bun memory options (`BUN_OPTIONS=--smol`, `BUN_JSC_forceRAMSize`). *disproved*: RSS stayed at about 250 MB and PSS (shared memory split fairly) at about 194 MB. About 141 MB is its own working memory; about 108 MB is program code the kernel can drop and reload under memory pressure. Only quitting the session saves more.
 - 2026-10-25 Codex dictation. *disproved*. Codex CLI 0.164 has no dictation code. The ChatGPT/Codex desktop app's global dictation is app-scoped on Linux and cannot paste there. Its `chatgpt.com/backend-api/transcribe` endpoint answers scripts with a 403 bot-check page; do not try to get around it.
 - 2026-10-25 pi (pi-mono) as a lighter Codex front end. *disproved*: no built-in dictation, and its ChatGPT login covers chat models only.
