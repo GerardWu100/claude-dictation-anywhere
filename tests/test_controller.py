@@ -969,11 +969,20 @@ class StatusTest(ControllerCase):
 
     def test_setup_warnings_are_cached_between_polls(self):
         checker = controller_module.output.setup_warnings
-        self.controller._warnings_cache = (-controller_module.WARNINGS_CACHE_S, [])
+        self.controller._warnings_cache = (-controller_module.WARNINGS_CACHE_S, (), [])
         checker.reset_mock()
         self.controller.status()
         self.controller.status()
         checker.assert_called_once()
+
+    def test_a_settings_change_refreshes_the_cached_warnings_at_once(self):
+        checker = controller_module.output.setup_warnings
+        self.controller.status()
+        checker.reset_mock()
+        self.controller.settings["language"] = "fr"
+        self.controller.status()
+        checker.assert_called_once()
+        self.assertEqual(checker.call_args.args[0]["language"], "fr")
 
 
 if __name__ == "__main__":

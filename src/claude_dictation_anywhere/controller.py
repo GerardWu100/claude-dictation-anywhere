@@ -72,6 +72,8 @@ HISTORY_PAGE_SIZE = 20  # transcripts per page of the history tab
 ERROR_BANNER_S = 3
 # Setup warnings ask macOS or look for programs; the page polls faster than they change.
 WARNINGS_CACHE_S = 5
+# The settings output.setup_warnings reads; changing one refreshes the warnings at once.
+WARNING_SETTINGS = ("output", "copy_to_clipboard", "language")
 MAX_RECOVERY_ENTRIES = 5
 # After a stop, the banner, sound, and mute may still be finishing. Their helpers
 # have deadlines of their own, and a late one cannot undo the restore (see _mute_while).
@@ -171,7 +173,8 @@ class DictationController:
         self._capture_thread: threading.Thread | None = None
         self._announcer: threading.Thread | None = None
         self._banner_close_at = 0.0
-        self._warnings_cache: tuple[float, list[dict]] = (-WARNINGS_CACHE_S, [])
+        # (checked at, the settings they were checked for, warnings)
+        self._warnings_cache: tuple[float, tuple, list[dict]] = (-WARNINGS_CACHE_S, (), [])
         self._last_listener_log = ""
         self._locate_claude()
 
@@ -367,10 +370,12 @@ class DictationController:
         return bool(thread and not thread.is_alive() and not self._stopping.is_set())
 
     def _setup_warnings(self, settings: dict) -> list[dict]:
-        checked_at, warnings = self._warnings_cache
-        if time.monotonic() - checked_at > WARNINGS_CACHE_S:
+        # A settings change (Type + French, say) must show its warning at once, not 5 s later.
+        relevant = tuple(settings[name] for name in WARNING_SETTINGS)
+        checked_at, checked_for, warnings = self._warnings_cache
+        if relevant != checked_for or time.monotonic() - checked_at > WARNINGS_CACHE_S:
             warnings = output.setup_warnings(settings)
-            self._warnings_cache = (time.monotonic(), warnings)
+            self._warnings_cache = (time.monotonic(), relevant, warnings)
         return warnings
 
     def _locate_claude(self) -> None:
