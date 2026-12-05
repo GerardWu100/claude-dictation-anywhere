@@ -63,7 +63,7 @@ release ────────────► the transcript lands in Claude C
 - Python 3.13+ and [uv](https://docs.astral.sh/uv/).
 - **Linux:**
   - Your user in the `input` group, to read the shortcut key.
-  - [`ydotool`](https://github.com/ReimuNotMoe/ydotool) with `ydotoold` running, to type the text.
+  - [`ydotool`](https://github.com/ReimuNotMoe/ydotool) with `ydotoold` running as your user, to type the text.
   - `wl-clipboard` (Wayland) or `xclip` (X11), to copy it to the clipboard.
   - On GNOME, the AppIndicator extension for the tray icon.
 - **macOS:** in System Settings → Privacy & Security, turn on the app you start it from (its own app, or Terminal, Ghostty, iTerm…) under:
@@ -76,21 +76,44 @@ release ────────────► the transcript lands in Claude C
 ## Install and run
 
 ```bash
-uv tool install git+https://github.com/GerardWu100/claude-dictation-anywhere
+uv tool install --python 3.13 git+https://github.com/GerardWu100/claude-dictation-anywhere
 claude-dictation-anywhere
 ```
 
 Or from a clone: `uv run claude-dictation-anywhere`.
 
+`--python 3.13` uses the Python version the app is tested on; uv downloads it if
+your system has another one.
+
 On a fresh Linux install, install the build tools and development libraries
 before running either uv command. The Python bindings for input devices and the
-tray icon use these system headers.
+tray icon are compiled once, against these headers. uv keeps the compiled result,
+so you can remove the packages after installing (on Fedora, `sudo dnf history undo last`
+right after the install undoes exactly that transaction).
 
 | Distribution | Build packages |
 | --- | --- |
 | Debian 13 | `build-essential pkg-config python3-dev linux-libc-dev libcairo2-dev libgirepository-2.0-dev gir1.2-gtk-3.0` |
-| Fedora | `gcc pkgconf-pkg-config python3-devel kernel-headers cairo-devel cairo-gobject-devel gobject-introspection-devel glib2-devel gtk3` |
+| Fedora | `gcc pkgconf-pkg-config kernel-headers cairo-devel cairo-gobject-devel glib2-devel gtk3` |
 | Arch Linux | `base-devel linux-api-headers cairo gobject-introspection glib2-devel gtk3` |
+
+### Fedora setup
+
+Fedora's `ydotool` package starts `ydotoold` only as a system service. Run as
+root, it puts its socket in `/tmp` where only root can use it, so run it as your
+user instead. Fedora already lets the signed-in user write to `/dev/uinput`.
+
+```bash
+sudo dnf install ydotool
+sudo usermod -aG input "$USER"   # then log out and back in
+mkdir -p ~/.config/systemd/user
+printf '[Unit]\nDescription=ydotool daemon\n\n[Service]\nExecStart=/usr/bin/ydotoold\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n' \
+  > ~/.config/systemd/user/ydotool.service
+systemctl --user enable --now ydotool
+```
+
+Fedora KDE Plasma already has `wl-clipboard`, `wireplumber` (for muting), and the
+AppIndicator library for the tray icon, and Plasma shows the icon without any extension.
 
 Add it to your app search once, so you can start it without a terminal:
 

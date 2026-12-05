@@ -274,8 +274,8 @@ class LinuxSetupWarningsTest(unittest.TestCase):
 
     def test_daemon_not_running_names_the_command(self):
         warning = self.warnings(socket_missing=True)[0]
-        self.assertIn("systemctl --user status ydotool", warning)
-        self.assertIn("systemctl status ydotool", warning)
+        self.assertIn("systemctl --user enable --now ydotool", warning)
+        self.assertIn("README", warning)
 
     def test_daemon_is_not_needed_when_text_is_not_inserted(self):
         self.assertEqual(self.warnings(socket_missing=True, output="none"), [])
