@@ -11,7 +11,7 @@
 - 2026-10-25 Codex dictation. *disproved* for the tested version. Codex CLI 0.164 lacked dictation code. On Linux the desktop app could only dictate within the app. A scripted request to the transcription endpoint returned a 403 verification page.
 - 2026-10-25 pi (pi-mono) as a lighter Codex front end. *disproved*: no built-in dictation, and its ChatGPT login covers chat models only.
 - 2026-10-31 Hidden-session memory (PSS: resident memory with shared pages split fairly, after 8 s, no children): `--safe-mode --tools ""` 184 MB; plus `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` 168 MB; plus `--strict-mcp-config --disable-slash-commands` 164 MB (kept). Voice still records with all of them. Dropping `--safe-mode` *looks* smaller (138 MB) only because startup hangs on a "Claude in Chrome detected" dialog, and it would run the user's SessionStart hooks and plugins: keep it. Every feature beyond the transcript (history, mute, typing, clipboard) lives in this app; Claude Code keeps no transcript files for the dictation folder.
-- 2026-11-01 No rewrite in another language. Measured on Linux with a session running: this app 46 MB PSS and the hidden Claude Code 229 MB, so at most about a tenth of the total could shrink; idle CPU is 0.00% and 0.05% of a core. Delays come from fixed waits and the network, not Python. To save memory, use idle shutdown.
+- 2026-11-01: In a Linux session, proportional memory use was 46 MB for the app and 229 MB for Claude Code. Idle processor use was 0.00% and 0.05% of a core. For memory savings, test idle shutdown first. For latency, measure the waits and network time before considering a language change.
 
 ## Untried ideas
 
