@@ -7,6 +7,9 @@ Started in a real pty by ClaudeVoiceSession. Reads FAKE_CLAUDE_OPTIONS (JSON):
     trust_deaf_s     the trust dialog drops keys for this long after it shows (2.1.318)
     transcript       text that arrives when processing ends
     processing_s     how long "Voice: processing…" stays up
+    above_prompt     show listening and Transcribing above the box, as on 2.1.352
+    revisions        pairs of (delay in seconds, replacement text) after the voice label clears
+    editor_delay_s   time before the prompt is redrawn after the editor finishes
     notice           error notice shown when processing ends
     sticky_notice    error notice shown from the start and never removed
     no_processing    skip the processing state, as a future version might
@@ -50,6 +53,9 @@ def draw(lines: list[str]) -> None:
 
 def draw_prompt(text: str, footer: str = "0 tokens", notice: str = "") -> None:
     notice = notice or options.get("sticky_notice", "")
+    if options.get("above_prompt") and footer in ("listening…", "Voice: processing…"):
+        notice = "  listening…" if footer == "listening…" else "  Transcribing…"
+        footer = "auto mode on"
     wrapped = [text[i : i + 96] for i in range(0, len(text), 96)] or [""]
     box = [f"❯ {wrapped[0]}", *(f"  {row}" for row in wrapped[1:])]
     draw(["Claude Code", "", notice, RULE, *box, RULE, f"  mode  {footer}"])
@@ -131,6 +137,7 @@ def main() -> None:
     spaces, last_space = 0, 0.0
     phase = None  # None, "warmup", "listening", "processing"
     processing_until = 0.0
+    revisions = []
     while True:
         ready, _, _ = select.select([0], [], [], 0.01)
         now = time.monotonic()
@@ -162,6 +169,7 @@ def main() -> None:
                     draw_prompt(prompt)
                 elif key == 0x07 and not options.get("ignore_ctrl_g"):
                     prompt = run_editor(prompt)
+                    time.sleep(options.get("editor_delay_s", 0))
                     draw_prompt(prompt)
         if phase in ("warmup", "listening") and now - last_space > RELEASE_GAP_S:
             if phase == "warmup" and options.get("freeze_warmup"):
@@ -183,6 +191,10 @@ def main() -> None:
                 phase = None
                 prompt += options.get("transcript", "")
                 draw_prompt(prompt, notice=options.get("notice", ""))
+                revisions = [(now + delay, text) for delay, text in options.get("revisions", [])]
+        if revisions and now >= revisions[0][0]:
+            _, prompt = revisions.pop(0)
+            draw_prompt(prompt)
 
 
 if __name__ == "__main__":

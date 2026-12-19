@@ -31,7 +31,6 @@
 
 - 2026-11-07 Shift+Insert pastes in the user's real apps (Brave, GNOME Console, the Claude desktop app; on KDE also Konsole and Kate). Checked only that the right keys and both selections are sent, not in each app. Check: dictate once into each with output "paste".
 - 2026-11-01 The macOS app is built and started on a real Mac only with a stand-in program, not the real one. Unchecked: the permission prompts name this app; the microphone works through it; the custom icon looks right; quitting from the menu bar exits 0; permissions survive `uv tool upgrade`; logging out is not held up, because the applet is busy and cannot answer a quit request. Check: `--install-launcher`, open it from Spotlight, dictate, quit from the menu bar, log out with it running.
-- 2026-11-01 `Voice: processing…` always shows between release and final text on later versions (one recording seen on 2.1.309). Check after a Claude Code update: `--test 5`, then look for "finished without seeing the processing state" in the log.
 - 2026-11-01 Linux hardware not yet tried with this code; `tests/test_live_linux.py` passes with virtual devices, and the user dictated with the real F8 on 2.1.314. Check on Arch: unplug the receiver mid-hold, a real side button with grab on in a browser, Ctrl+C with grab on.
 - 2026-11-01 X11 is unchecked: the Arch machine runs GNOME on Wayland, the Fedora one KDE on Wayland, and neither has xclip. Check on an X11 session: copy, paste, and type.
 - 2026-11-01 Real macOS tap paths not exercised live here: permission revoked while running, Accessibility granted later, a real Command+Option+G hold through the new listener. Check: run the app, dictate, toggle the permissions in System Settings, watch the warnings.
@@ -40,6 +39,7 @@
 
 ## Gotchas
 
+- 2026-12-19 Claude Code 2.1.352 puts `listening…` and `Transcribing…` above the prompt. A footer-only check misses both. After an update, test a pause before release and check for "finished without seeing the processing state" in the log.
 - 2026-12-05 Fedora's `ydotool` package ships only a system unit: ydotoold runs as root with no `XDG_RUNTIME_DIR`, so its socket is a root-only `/tmp/.ydotool_socket` that the user's ydotool never looks for. A user unit (`ExecStart=/usr/bin/ydotoold`, README) works without root because logind gives the seat user an ACL on `/dev/uinput`.
 - 2026-12-05 On Fedora, `uv tool install` would pick the system Python 3.15 (needs `python3-devel`, untested) unless given `--python 3.13`. `uv tool upgrade` reuses the cached PyGObject/pycairo builds, so the build headers can be removed after installing; they are needed again only when those versions change.
 - 2026-12-05 Live tests: `wl-copy` stays alive to own the clipboard, so piping the run into `grep` or `tail` never ends; write to a file instead. `test_capture_records_a_combination` reads every real device, so a mouse click during the run fails it (seen as `BTN_EXTRA+...`). Without a fresh login, run them under `sg input -c` after `usermod -aG input`.

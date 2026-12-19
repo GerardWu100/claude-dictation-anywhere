@@ -2,7 +2,7 @@
 
 ## Insights
 
-- 2026-11-01 The transcript is final when `Voice: processing…` has appeared and gone, not after 0.6 s of quiet. Recorded on 2.1.309: release -> processing 0.18 s -> final text 0.44 s. The quiet rule stays only as a fallback when that word never appears.
+- 2026-12-19 On Claude Code 2.1.352, a pause before release let the app collect 0.17 s before `Transcribing…` appeared. Wait for idle voice and stable prompt text after release. [Tests](tests/test_session_fake_claude.py) cover slow transcription and whole-sentence revisions.
 
 ## Tested ideas
 

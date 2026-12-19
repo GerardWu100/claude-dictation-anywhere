@@ -39,7 +39,9 @@ class RecordedOnLinuxTest(unittest.TestCase):
             phases.add(ts.voice_phase(rows))
             notice_seen = notice_seen or ts.shows(ts.status_text(rows), "Voice connection failed")
         self.assertTrue(notice_seen)
-        self.assertEqual(phases - {None}, {ts.WARMUP})
+        # The right-aligned listening label above the box disappears on failure.
+        self.assertEqual(phases - {None}, {ts.WARMUP, ts.LISTENING})
+        self.assertIsNone(ts.voice_phase(rows))
         self.assertTrue(ts.prompt_ready(rows))
         self.assertEqual(ts.prompt_box_text(rows), "")
 
@@ -135,6 +137,19 @@ class ErasedTextTest(unittest.TestCase):
 
 
 class PromptShapesTest(unittest.TestCase):
+    def test_voice_status_above_the_prompt_on_2_1_352(self):
+        for label, expected in (("listening…", ts.LISTENING), ("Transcribing…", ts.PROCESSING)):
+            with self.subTest(label=label):
+                rows = frames([f"  {label}", "", RULE, "❯ a draft", RULE, "  auto mode on"])
+                self.assertEqual(ts.voice_phase(rows), expected)
+
+    def test_voice_labels_in_the_transcript_or_a_banner_are_not_status(self):
+        for label in ("listening…", "Transcribing…"):
+            with self.subTest(label=label):
+                rows = frames([f"Try {label}", RULE, "❯ I said", f"  {label}", RULE])
+                self.assertIsNone(ts.voice_phase(rows))
+                self.assertIsNone(ts.voice_phase(frames([f"  {label}", RULE, "  footer"])))
+
     def test_wrapped_text_in_the_box_is_still_the_prompt(self):
         rows = frames([RULE, "❯ first line", "  second line", "  third line", RULE, "  footer"])
         self.assertTrue(ts.prompt_ready(rows))

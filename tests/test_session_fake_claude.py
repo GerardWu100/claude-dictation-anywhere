@@ -106,6 +106,24 @@ class NormalDictationTest(FakeClaudeCase):
         session = self.started(transcript="final words", interim="partial", processing_s=1.2)
         self.assertEqual(self.dictate(session), "final words")
 
+    def test_pause_before_release_then_slow_transcription_above_prompt(self):
+        session = self.started(above_prompt=True, processing_s=1.1, transcript="Complete.")
+        self.assertEqual(self.dictate(session, seconds=1.0), "Complete.")
+        self.assertEqual(self.keys().count(claude_session.CTRL_G), 1)
+
+    def test_whole_sentence_can_change_after_the_processing_label_clears(self):
+        session = self.started(
+            transcript="a draft",
+            revisions=[(0.35, "meet on sunday"), (0.75, "Meet on Monday.")],
+        )
+        self.assertEqual(self.dictate(session), "Meet on Monday.")
+        self.assertEqual(self.keys().count(claude_session.CTRL_G), 1)
+
+    def test_hand_off_waits_until_the_old_text_is_gone(self):
+        session = self.started(transcript="first sentence", editor_delay_s=0.25)
+        self.assertEqual(self.dictate(session), "first sentence")
+        self.assertEqual(claude_session.prompt_box_text(session.rows), "")
+
     def test_transcript_with_status_words_is_not_taken_for_a_state(self):
         text = "I am listening… No speech detected"
         session = self.started(transcript=text)
@@ -118,6 +136,11 @@ class NormalDictationTest(FakeClaudeCase):
     def test_version_without_the_processing_state_still_works(self):
         session = self.started(transcript="hello", no_processing=True)
         self.assertEqual(self.dictate(session), "hello")
+
+    def test_unknown_voice_labels_cannot_count_silence_before_release(self):
+        session = self.started(transcript="Last words.")
+        with patch.object(claude_session, "voice_phase", return_value=None):
+            self.assertEqual(self.dictate(session, seconds=1.0), "Last words.")
 
     def test_very_short_press_returns_quickly(self):
         session = self.started(transcript="never recorded")

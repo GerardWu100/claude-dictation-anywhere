@@ -48,7 +48,8 @@ Wispr Flow details as published in October 2026; check its site for current plan
 hold the shortcut ──► the app runs your installed `claude` in a hidden terminal
                       and "holds Space" in it ──► Claude Code's /voice records
 release ────────────► the transcript lands in Claude Code's prompt box (never sent)
-                    ► once Claude Code's footer says it is final, the app pulls it out
+                    ► once the voice status clears and the text is stable for 0.6 s,
+                      the app reads the full prompt
                       (Ctrl+G, "edit in external editor")
                     ► copies it to the clipboard and types it where your cursor is
 ```
@@ -178,22 +179,22 @@ The settings page is served only on `127.0.0.1`, behind a random token for each 
 
 ## Compatibility
 
-Checked end to end with Claude Code **2.1.309** on macOS and **2.1.314** on Linux (GNOME on Wayland). On KDE Plasma 6.8 (Fedora 45, Wayland) the live Linux checks pass and the app starts **2.1.332**. The app relies on these options and screen states:
+Checked with Claude Code **2.1.309** on macOS and **2.1.314** on Linux (GNOME on Wayland). On Fedora 45 with KDE Plasma 6.8.4 and Wayland, the live Linux checks passed. Claude Code **2.1.352** transcribed synthetic speech through a virtual microphone and returned the full text, including after a pause before release.
 
 - Options: `--safe-mode`, `--strict-mcp-config`, `--disable-slash-commands`, `--tools ""`, `--settings`, the `EDITOR` variable for Ctrl+G, and `claude auth status` to tell an expired sign-in from a network failure.
-- Footer words: `keep holding…` and `listening…` (both in Claude Code's voice docs), and `Voice: processing…` (observed, undocumented).
+- Voice status can appear in the footer or above the prompt. On 2.1.352, `keep holding…` appears below the prompt, then `listening…` and `Transcribing…` appear above it. The app waits through transcription. Each revision restarts the 0.6 s wait, even when Claude Code replaces a whole sentence.
 - Prompt box: a `❯` row directly under a rule line. The first-run trust dialog is answered only if it reads exactly as recorded.
 
 | If Claude Code changes | What happens | What to do |
 |---|---|---|
 | Any screen is unrecognised | Nothing is pressed; an error explains | Run `claude`, answer it, quit it, press again |
 | An option is removed or too new | "Update it" error at startup | `claude update` |
-| `Voice: processing…` is reworded | Falls back to waiting for a quiet screen, which can cut off slow text | Update this app |
+| The voice labels change or scroll out of view | The app waits for 0.6 s of stable text after release. A later correction can still be missed | Update this app |
 | Text does not finish within 12 s | Offered on the settings page, not typed; the session restarts | Copy it, dictate again |
 | The sign-in has expired | Says so when the app starts, or at the press; no more Spaces are sent for that press, so Claude Code does not keep retrying | Run `claude`, type `/login`, quit it, press again |
 | The voice service cannot be reached | Same: one attempt per press, and an error | Check your network or VPN, press again |
 
-Run `claude-dictation-anywhere --test 5` to check everything end to end. It sends one real dictation.
+With the tray app closed, run `claude-dictation-anywhere --test 5` to check one real dictation. It prints the transcript. To check the shortcut and paste, start the app and dictate into an empty text document.
 
 ## Account use
 

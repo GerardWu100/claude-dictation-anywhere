@@ -14,6 +14,9 @@ The functions below read the rows. Layout as recorded from Claude Code 2.1.309
     10 ──────────────────────────────  rule below the prompt box
     11   ... · keep holding…           footer, where voice shows its state
 
+On 2.1.352 the warmup still appears in the footer. The listening and
+transcription labels occupy their own line above the upper rule.
+
 A selection menu also draws "❯", but never directly under a rule, so a menu is not
 mistaken for the prompt: not the trust dialog ("❯ No, exit"), nor the signed-out
 first-run theme picker ("❯ ✔ Dark mode").
@@ -33,12 +36,12 @@ NUMBERED_OPTION = re.compile(PROMPT_ARROW + r"\s*\d+\.")
 TRUST_QUESTION = "Quick safety check"
 TRUST_YES_OPTION = "Yes, I trust this folder"
 
-# Footer text per voice state. The first two are in Claude Code's voice docs; the
-# third was observed from release until the final text is in the prompt box.
+# Map both layouts to the same three states.
 WARMUP = "keep holding"
 LISTENING = "listening"
 PROCESSING = "Voice: processing"
-VOICE_PHASES = (WARMUP, LISTENING, PROCESSING)
+FOOTER_PHASES = (WARMUP, LISTENING, PROCESSING)
+ABOVE_PROMPT_PHASES = {"listening…": LISTENING, "Transcribing…": PROCESSING}
 
 # Sent by Claude Code when it leaves an editor ("pop keyboard mode"). pyte does not
 # know "<" in an escape code and would print the "u" on the screen.
@@ -110,7 +113,7 @@ def prompt_ready(rows: tuple[str, ...]) -> bool:
 
 
 def prompt_box_text(rows: tuple[str, ...]) -> str:
-    """The text visible in the prompt box, as a last resort when the hand-off fails.
+    """The visible text, for detecting changes and recovering a failed hand-off.
 
     Only what fits on the screen, with line wraps turned into spaces, so it may be
     incomplete. It is offered for copying and never typed.
@@ -145,9 +148,16 @@ def status_text(rows: tuple[str, ...]) -> str:
 
 
 def voice_phase(rows: tuple[str, ...]) -> str | None:
-    """``WARMUP``, ``LISTENING``, or ``PROCESSING`` from the footer; None when voice is idle."""
+    """Read the voice status outside the prompt, even if the user dictated its label."""
+    rules = _rule_rows(rows)
+    if len(rules) >= 2:
+        # Only a standalone label just above the box counts. With no upper
+        # rule, the rows above the lower rule may all be dictated text.
+        above = next((row.strip() for row in reversed(rows[: rules[-2]]) if row.strip()), "")
+        if phase := ABOVE_PROMPT_PHASES.get(above):
+            return phase
     footer = footer_text(rows)
-    return next((phase for phase in VOICE_PHASES if shows(footer, phase)), None)
+    return next((phase for phase in FOOTER_PHASES if shows(footer, phase)), None)
 
 
 def trust_dialog_choice(rows: tuple[str, ...]) -> str | None:

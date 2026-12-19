@@ -6,7 +6,7 @@ drive), and this module works it the way a person would:
     hold    -> write " " every 30 ms; Claude Code reads fast-repeating spaces as
                a held Space bar and records the microphone (warm-up ~0.13 s)
     release -> stop the spaces; Claude Code finishes the transcript and puts it in
-               its prompt box, unsent. Its footer shows when that is done.
+               its prompt box, unsent. Wait for voice to go idle and the text to settle.
     collect -> press Ctrl+G ("edit prompt in external editor"); the editor is a
                tiny hook script that hands the text over and empties the box
     cancel  -> press Esc, Claude Code's documented way to discard a recording
@@ -77,12 +77,9 @@ TRUST_ARROW_TRIES = 6
 READY_GRACE_S = 0.3  # press -> the prompt box, if a redraw is under way
 WRITE_TIMEOUT_S = 1  # a control key waits this long for room in a full pty
 AUTH_STATUS_TIMEOUT_S = 5
-# The footer can change from "listening…" to "Voice: processing…" across two reads;
-# only this long without either counts as finished.
-FINAL_SETTLE_S = 0.15
-# Without the "processing" signal (nothing was said, or a future Claude Code words
-# it differently), the old rule applies: the screen has stopped changing.
-SCREEN_QUIET_S = 0.6
+# Cover a gap between status redraws and a last revision after the label clears.
+# Silence while holding the key never counts toward this interval.
+PROMPT_QUIET_S = 0.6
 STARTUP_QUIET_S = 0.3  # a prompt that has been stable this long is ready
 POLL_S = 0.02
 READER_POLL_S = 0.2  # how often the reader thread notices stop() on a silent pty
@@ -97,8 +94,8 @@ ENTER = b"\r"
 # Model for the hidden session. Dictation never sends a prompt; the cheapest
 # model only limits the cost if something ever did.
 HIDDEN_SESSION_MODEL = "haiku"
-# The newest version checked end to end; its screens are recorded in tests/fixtures/.
-TESTED_CLAUDE_VERSION = "2.1.314"
+# The newest version checked with a real voice transcript and editor hand-off.
+TESTED_CLAUDE_VERSION = "2.1.352"
 
 # Where Claude Code is usually installed when `claude` is not on PATH (a tray
 # app started from the desktop often has a shorter PATH than a terminal).
@@ -377,7 +374,7 @@ class ClaudeVoiceSession:
         self._lifecycle_lock = threading.RLock()  # pid and fd changes, and fork against stop
         self._observe_lock = threading.Lock()  # what the reader records for the current hold
         self._phases_seen: set[str] = set()
-        self._phase_left_at = 0.0
+        self._prompt_stable_since = 0.0
         self._failures: list[str] = []  # error notices seen since begin_hold, oldest first
         self._ignored_failures: set[str] = set()  # still on screen from before begin_hold
         self._stopping = threading.Event()
@@ -536,9 +533,11 @@ class ClaudeVoiceSession:
         with self._observe_lock:
             if phase:
                 self._phases_seen.add(phase)
-                self._phase_left_at = 0.0
-            elif not self._phase_left_at:
-                self._phase_left_at = now
+                self._prompt_stable_since = 0.0
+            elif not self._prompt_stable_since or prompt_box_text(rows) != prompt_box_text(
+                self.rows
+            ):
+                self._prompt_stable_since = now
             # An old notice counts again only after it has left the screen.
             self._ignored_failures &= on_screen
             for marker in on_screen - self._ignored_failures:
@@ -605,7 +604,7 @@ class ClaudeVoiceSession:
         """Start a new recording's records: earlier notices and states no longer count."""
         with self._observe_lock:
             self._phases_seen = set()
-            self._phase_left_at = 0.0
+            self._prompt_stable_since = 0.0
             self._failures = []
             status = status_text(self.rows)
             self._ignored_failures = {m for m in VOICE_ERROR_MARKERS if shows(status, m)}
@@ -714,31 +713,26 @@ class ClaudeVoiceSession:
         return f"Claude Code reported '{failures[0]}'." if failures else NO_VOICE_HELP
 
     def _wait_for_final_text(self) -> bool:
-        """Wait for the footer to say the transcript is final; False if it never does.
+        """Wait for idle voice and stable text after release. False on timeout.
 
-        Verified signal (see terminal_screen.py): "Voice: processing…" appeared and
-        has gone. If it never appeared, as after a press too short to record, the
-        screen must have stopped changing with no voice state showing. That rule
-        cannot prove the text is final; it is only reached when the signal is absent.
+        The reader sees even short status changes between polls. A revision of
+        the prompt restarts the wait, but unrelated footer changes do not.
+        A brief tap may produce no status or screen changes at all.
         """
         released_at = time.monotonic()
         while time.monotonic() - released_at < FINALIZE_TIMEOUT_S:
             if self._stopping.is_set() or not self.is_alive():
                 raise DictationError(STOPPED_HELP)
-            phase = voice_phase(self.rows)
+            with self._observe_lock:
+                phase = voice_phase(self.rows)
+                stable_since = max(released_at, self._prompt_stable_since)
+                if phase is None and time.monotonic() - stable_since >= PROMPT_QUIET_S:
+                    if LISTENING in self._phases_seen and PROCESSING not in self._phases_seen:
+                        log.info("finished without seeing the processing state")
+                    return True
             if phase == WARMUP and time.monotonic() - released_at > WARMUP_FREEZE_TIMEOUT_S:
                 self.stop()  # it ignores every key now; the next press starts a fresh one
                 raise DictationError(FROZEN_AT_MICROPHONE_HELP)
-            if phase is None:
-                with self._observe_lock:
-                    processed = PROCESSING in self._phases_seen
-                    left_at = self._phase_left_at
-                if processed and left_at and time.monotonic() - left_at >= FINAL_SETTLE_S:
-                    return True
-                if not processed and self._screen_quiet_for(SCREEN_QUIET_S):
-                    if LISTENING in self._phases_seen:
-                        log.info("finished without seeing the processing state")
-                    return True
             time.sleep(POLL_S)
         return False
 
@@ -779,7 +773,9 @@ class ClaudeVoiceSession:
             time.sleep(POLL_S)
         text = self._read_handoff(result)
         deadline = time.monotonic() + POST_EDITOR_TIMEOUT_S
-        while not self.ready_for_recording():
+        # The hook has emptied the file, but Claude Code may still be showing
+        # the previous sentence. Do not accept another hold until it clears.
+        while not prompt_ready(rows := self.rows) or prompt_box_text(rows):
             if time.monotonic() > deadline:
                 log.warning("the prompt box did not come back after the hand-off; restarting")
                 self.stop()

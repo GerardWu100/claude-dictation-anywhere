@@ -29,7 +29,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from claude_dictation_anywhere import feedback, output, settings, system_audio
+from claude_dictation_anywhere import app, feedback, output, settings, system_audio
 
 LIVE = os.environ.get("CDA_LIVE_LINUX") == "1" and not settings.IS_MAC
 if LIVE:
@@ -492,14 +492,12 @@ class LiveAppTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        running = subprocess.run(
-            ["pgrep", "-f", "claude[-_]dictation[-_]anywhere( |$)"],
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.split()
-        if set(running) - {str(os.getpid())}:
-            raise unittest.SkipTest("quit the running app first")
+        # A shell or test runner can also have the project name in its arguments.
+        # Check the app's own lock and release it before starting the test copy.
+        try:
+            os.close(app.hold_single_instance_lock(open_running_page=False))
+        except SystemExit as error:
+            raise unittest.SkipTest("quit the running app first") from error
         cls.tmp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.tmp.name)
         cls.options_file = cls.root / "options.json"
