@@ -116,6 +116,16 @@ systemctl --user enable --now ydotool
 Fedora KDE Plasma already has `wl-clipboard`, `wireplumber` (for muting), and the
 AppIndicator library for the tray icon, and Plasma shows the icon without any extension.
 
+If you removed the build packages, a full upgrade can fail when it tries to
+compile a new PyGObject release. To update the app and reuse the installed
+libraries, quit the tray app, run this command, and start it again from KDE.
+
+```bash
+uv tool install --python 3.13 --upgrade-package claude-dictation-anywhere git+https://github.com/GerardWu100/claude-dictation-anywhere
+```
+
+### Desktop launcher
+
 Add it to your app search once, so you can start it without a terminal:
 
 ```bash
