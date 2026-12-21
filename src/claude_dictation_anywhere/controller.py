@@ -110,6 +110,7 @@ class Event:
 
     kind: str
     gesture: int = 0
+    from_tray: bool = False
 
 
 class DictationController:
@@ -333,7 +334,15 @@ class DictationController:
             ),
         }
 
-    # ---- shortcut events (from the listener thread) ----
+    # ---- shortcut and tray events ----
+
+    def toggle_from_tray(self) -> None:
+        """A click is a toggle press, independent of the physical shortcut state."""
+        with self._gesture_lock:
+            if self.paused or self.state not in ("idle", "starting", "listening"):
+                return
+            self._gesture += 1
+            self.events.put(Event(PRESS, self._gesture, from_tray=True))
 
     def _on_down(self) -> None:
         with self._gesture_lock:
@@ -669,7 +678,7 @@ class DictationController:
 
     def _dictate_once(self, press: Event) -> None:
         settings = self.settings  # one snapshot for the whole recording
-        toggle = settings["mode"] == "toggle"
+        toggle = press.from_tray or settings["mode"] == "toggle"
         recorded = False
         try:
             if not self._press_still_wanted(press, toggle):
@@ -763,7 +772,7 @@ class DictationController:
                 event = self.events.get(timeout=KEY_REPEAT_INTERVAL_S)
             except queue.Empty:
                 continue
-            if toggle and event.kind == PRESS:
+            if event.kind == PRESS and (toggle or event.from_tray):
                 return
             if not toggle and event.kind == RELEASE and event.gesture == press.gesture:
                 return

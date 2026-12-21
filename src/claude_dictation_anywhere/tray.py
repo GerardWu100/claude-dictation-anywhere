@@ -1,6 +1,6 @@
 """Tray / menu-bar icon: a microphone whose colour shows the state, plus a small menu.
 
-Linux uses AppIndicator (GNOME needs the AppIndicator extension, which most
+Linux uses StatusNotifier (GNOME needs the AppIndicator extension, which most
 distributions ship); macOS uses the menu bar.
 """
 
@@ -13,7 +13,35 @@ from .icon import draw_icon
 from .settings import IS_MAC
 
 if IS_MAC:
+    import AppKit
     from PyObjCTools.AppHelper import callAfter
+
+    class ClickIcon(pystray.Icon):
+        def _update_menu(self):
+            # An attached NSMenu intercepts both buttons. Keep it for right-click only.
+            super()._update_menu()
+            self._status_item.setMenu_(None)
+            self._status_item.button().sendActionOn_(
+                AppKit.NSEventMaskLeftMouseUp | AppKit.NSEventMaskRightMouseUp
+            )
+
+        def __call__(self):
+            event = self._app.currentEvent()
+            if event.type() == AppKit.NSEventTypeRightMouseUp or (
+                event.modifierFlags() & AppKit.NSEventModifierFlagControl
+            ):
+                self._status_item.popUpStatusItemMenu_(self._menu_handle[0])
+            else:
+                super().__call__()
+
+else:
+    ClickIcon = pystray.Icon
+    if not ClickIcon.HAS_DEFAULT_ACTION:
+        try:
+            from .linux_tray import LinuxIcon as ClickIcon
+        except (ImportError, ValueError):
+            # Some distributions ship AppIndicator without Dbusmenu type information.
+            pass
 
 STATE_TITLES = {
     "idle": "Ready",
@@ -32,13 +60,21 @@ class TrayIcon:
     def __init__(self, controller, open_settings, quit_app):
         self.controller = controller
         menu = pystray.Menu(
+            pystray.MenuItem(
+                lambda _: (
+                    "Stop dictation" if controller.state == "listening" else "Start dictation"
+                ),
+                lambda: controller.toggle_from_tray(),
+                enabled=lambda _: controller.state in ("idle", "starting", "listening"),
+                default=True,
+            ),
             pystray.MenuItem(lambda _: STATE_TITLES.get(controller.state, ""), None, enabled=False),
             pystray.MenuItem(
                 lambda _: "Shortcut: " + describe_shortcut(controller.settings["shortcut_key"]),
                 None,
                 enabled=False,
             ),
-            pystray.MenuItem("Settings and history…", lambda: open_settings(), default=True),
+            pystray.MenuItem("Settings and history…", lambda: open_settings()),
             pystray.MenuItem(
                 "Pause shortcut",
                 lambda: controller.set_paused(not controller.paused),
@@ -47,7 +83,7 @@ class TrayIcon:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", lambda: quit_app()),
         )
-        self.icon = pystray.Icon(
+        self.icon = ClickIcon(
             "claude-dictation-anywhere",
             draw_icon("idle"),
             "Claude Dictation Anywhere",

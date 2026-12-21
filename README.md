@@ -113,6 +113,8 @@ printf '[Unit]\nDescription=ydotool daemon\n\n[Service]\nExecStart=/usr/bin/ydot
 systemctl --user enable --now ydotool
 ```
 
+Direct left-click on Linux uses the Dbusmenu and DbusmenuGtk3 bindings (on Fedora, `libdbusmenu` and `libdbusmenu-gtk3`). With AppIndicator alone, use the first menu item.
+
 Fedora KDE Plasma already has `wl-clipboard`, `wireplumber` (for muting), and the
 AppIndicator library for the tray icon, and Plasma shows the icon without any extension.
 
@@ -137,7 +139,9 @@ claude-dictation-anywhere --install-launcher
 
 `--uninstall-launcher` removes it. To get a newer version, run `uv tool upgrade claude-dictation-anywhere` and restart the app.
 
-A microphone icon appears in the tray or menu bar, and the settings page opens in your browser the first time. Click the icon → **Settings and history…** to open it again. The page opens on the **History** tab; settings are on the **Settings** tab.
+Left-click the microphone to start dictation. Left-click again to stop, even when the shortcut is set to push-to-talk. If your Linux desktop opens the menu on left-click, choose **Start dictation** or **Stop dictation**.
+
+A microphone icon appears in the tray or menu bar, and the settings page opens in your browser the first time. Right-click the icon → **Settings and history…** to open it again. The page opens on the **History** tab; settings are on the **Settings** tab.
 
 | Tray icon colour | Meaning |
 |---|---|
@@ -161,7 +165,7 @@ All of these are on the **Settings** tab of the page. **Reset to defaults** at t
   - *Type* presses one key per character. In a text box that looks the same, but on a web page or player each letter can trigger one of its shortcuts. Typed text has its line breaks and tabs replaced by spaces, because a typed line break is an Enter key and a typed tab moves the focus.
   - With copying off, nothing is written to the clipboard, not even after a failure; only paste mode uses it, because pasting works that way.
 - **Mute the speakers while recording:** on by default. Mutes the default output (your volume level is untouched) and unmutes when you release; if it was already muted, it stays muted. If you switch outputs while recording, the one that was muted is the one unmuted. If you press mute yourself while recording, it still unmutes at release.
-- **Pause shortcut** (tray menu): stops a recording at once and discards its text. Text already recorded is kept on the settings page instead of being typed.
+- **Pause shortcut** (tray menu): disables both ways to start dictation. It stops an active recording and discards its text. Text already recorded is kept on the settings page instead of being typed.
 - **Language:** any of the 20 languages Claude Code's dictation supports.
 - **Memory:**
   - The hidden Claude Code uses about 250 MB. Turn off *Start Claude Code with the app* and it only starts on your first press, adding about 2 seconds that once.

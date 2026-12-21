@@ -221,6 +221,30 @@ class ControllerCase(unittest.TestCase):
 
 
 class NormalFlowTest(ControllerCase):
+    def test_tray_toggles_without_changing_hold_shortcut(self):
+        self.controller.toggle_from_tray()
+        self.assertTrue(wait_until(self.total_spaces))
+        self.assertFalse(self.controller._shortcut_held)
+        self.controller.toggle_from_tray()
+        self.wait_idle()
+        self.deliver.assert_called_once()
+        self.dictate()
+        self.assertEqual(self.deliver.call_count, 2)
+
+    def test_second_click_during_startup_cancels(self):
+        FakeSession.start_gate = threading.Event()
+        self.controller.toggle_from_tray()
+        self.assertTrue(wait_until(lambda: FakeSession.instances))
+        self.controller.toggle_from_tray()
+        FakeSession.start_gate.set()
+        self.wait_idle()
+        self.assertEqual(self.total_spaces(), 0)
+
+    def test_tray_ignored_while_paused(self):
+        self.controller.set_paused(True)
+        self.controller.toggle_from_tray()
+        self.assertEqual(self.controller._gesture, 0)
+
     def test_press_records_release_delivers_once(self):
         self.dictate()
         self.deliver.assert_called_once()
@@ -496,6 +520,14 @@ class StaleGestureTest(ControllerCase):
 
 class ToggleGestureTest(ControllerCase):
     mode = "toggle"
+
+    def test_tray_stops_shortcut_toggle(self):
+        self.press()
+        self.release()
+        self.wait_recording()
+        self.controller.toggle_from_tray()
+        self.wait_idle()
+        self.deliver.assert_called_once()
 
     def test_release_is_ignored_and_second_press_stops(self):
         self.press()
